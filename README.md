@@ -5,7 +5,10 @@ A powerful Next.js application for creating stunning SVG gradient backgrounds wi
 ## Features
 
 - **Real-time Preview**: See your gradient backgrounds update instantly as you modify colors
-- **Custom Color Palettes**: Add up to 8 colors to create unique gradients
+- **Dual Color Selection Modes**:
+  - **Free Mode**: Manually add and edit up to 8 colors with a color picker
+  - **Recommended Mode**: Choose a single base color from a color wheel, select a color scheme, and get system-recommended harmonious color combinations
+- **Multiple Color Schemes**: Choose from Analogous, Complementary, Triadic, Split Complementary, Tetradic, and Monochromatic
 - **Preset Templates**: Choose from professionally designed color combinations
 - **API Integration**: Generate gradients programmatically via REST API
 - **SVG Export**: Download your creations as high-quality SVG files
@@ -21,7 +24,6 @@ Run the Next.js development server:
 
 ```bash
 npm run dev
-# or similar package manager command
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
@@ -34,7 +36,6 @@ Preview the application locally on the Cloudflare runtime:
 
 ```bash
 npm run preview
-# or similar package manager command
 ```
 
 ## Deploy
@@ -43,7 +44,6 @@ Deploy the application to Cloudflare:
 
 ```bash
 npm run deploy
-# or similar package manager command
 ```
 
 ## Custom Domain
@@ -66,6 +66,16 @@ GET https://gbg.nuclearrockstone.xyz/api?colors=hex_FF0000&colors=hex_00FF00&wid
 - `colors`: Hex colors with `hex_` prefix (e.g., `hex_FF0000` for red)
 - `width`: Image width in pixels (100-2000)
 - `height`: Image height in pixels (100-2000)
+
+## Color Recommendation Algorithm
+
+The recommended mode uses standard color theory to generate harmonious palettes based on a single base color:
+- **Analogous**: Colors adjacent to the base color on the color wheel (±30°, ±60°) with lightness variations
+- **Complementary**: The color directly opposite the base color (180°), plus variations of both colors
+- **Triadic**: Three colors equally spaced around the wheel (0°, 120°, 240°), plus lightness variations
+- **Split Complementary**: Base color plus the two colors adjacent to its complement (150°, 210°)
+- **Tetradic**: Four colors arranged in two complementary pairs (0°, 60°, 180°, 240°)
+- **Monochromatic**: Variations in saturation and lightness of the base color only
 
 ## Learn More
 

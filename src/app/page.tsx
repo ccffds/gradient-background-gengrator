@@ -1,13 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useGradientGenerator } from '@/hooks/useGradientGenerator';
 import { colorPresets } from '@/lib/constants';
-import { colorToParam } from '@/lib/utils';
-import { Download, RefreshCw, Plus, Trash2, Palette, Sparkles, Layers, Code, Zap } from 'lucide-react';
+import { colorToParam, recommendColors, ColorScheme, hexToHsl, hslToHex, HSL, hsvToHex, hexToHsv, HSV } from '@/lib/utils';
+import { Download, RefreshCw, Plus, Trash2, Palette, Sparkles, Layers, Code, Zap, Wand2, Droplet, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { HexColorPicker, HsvColorPicker } from 'react-colorful';
+
+const colorSchemes: { value: ColorScheme; label: string; description: string }[] = [
+  { value: 'analogous', label: 'Analogous', description: 'Colors next to each other on the wheel' },
+  { value: 'complementary', label: 'Complementary', description: 'Colors opposite each other' },
+  { value: 'triadic', label: 'Triadic', description: 'Three colors equally spaced' },
+  { value: 'split-complementary', label: 'Split Complementary', description: 'Base color + two adjacent to complement' },
+  { value: 'tetradic', label: 'Tetradic', description: 'Four colors in two complementary pairs' },
+  { value: 'monochromatic', label: 'Monochromatic', description: 'Different shades of the same color' }
+];
 
 export default function GradientGenerator() {
   const {
@@ -23,25 +33,39 @@ export default function GradientGenerator() {
     downloadGradient
   } = useGradientGenerator();
 
-  const [newColor, setNewColor] = useState('');
+  const [mode, setMode] = useState<'free' | 'recommended'>('free');
+  const [selectedBaseColor, setSelectedBaseColor] = useState<string>(colors[0] || '#5135FF');
+  const [selectedScheme, setSelectedScheme] = useState<ColorScheme>('analogous');
+  const [selectedPaletteColors, setSelectedPaletteColors] = useState<string[]>([]);
   const [apiLinkCopied, setApiLinkCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [showPicker, setShowPicker] = useState<number | null>(null);
 
   useEffect(() => {
     setMounted(true);
     generateGradient();
   }, [generateGradient]);
 
+  const recommendedPalette = useMemo(() => {
+    return recommendColors(selectedBaseColor, selectedScheme);
+  }, [selectedBaseColor, selectedScheme]);
+
+  useEffect(() => {
+    setSelectedPaletteColors([]);
+  }, [recommendedPalette]);
+
   const handleColorChange = (index: number, color: string) => {
     const newColors = [...colors];
     newColors[index] = color;
     setColors(newColors);
+    if (index === 0) {
+      setSelectedBaseColor(color);
+    }
   };
 
-  const addColor = () => {
-    if (newColor && colors.length < 8) {
-      setColors([...colors, newColor]);
-      setNewColor('');
+  const addColor = (color: string) => {
+    if (colors.length < 8) {
+      setColors([...colors, color]);
     }
   };
 
@@ -54,6 +78,26 @@ export default function GradientGenerator() {
 
   const applyPreset = (preset: typeof colorPresets[0]) => {
     setColors(preset.colors);
+    setSelectedBaseColor(preset.colors[0]);
+  };
+
+  const applyRecommendedPalette = () => {
+    if (selectedPaletteColors.length > 0) {
+      setColors(selectedPaletteColors);
+    } else {
+      setColors(recommendedPalette);
+    }
+  };
+
+  const togglePaletteColor = (color: string) => {
+    setSelectedPaletteColors(prev => {
+      if (prev.includes(color)) {
+        return prev.filter(c => c !== color);
+      } else if (prev.length < 8) {
+        return [...prev, color];
+      }
+      return prev;
+    });
   };
 
   const generateApiLink = () => {
@@ -209,74 +253,181 @@ export default function GradientGenerator() {
               </div>
             </div>
 
+            {/* Color Mode Toggle */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b border-border">
+                 <Palette className="w-5 h-5 text-primary" />
+                 <h2 className="font-display font-semibold text-lg">Color Selection</h2>
+              </div>
+              <div className="flex gap-2 p-1 bg-muted rounded-xl">
+                <button
+                  onClick={() => setMode('free')}
+                  className={cn(
+                    "flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-all",
+                    mode === 'free' 
+                      ? "bg-white dark:bg-gray-800 shadow-sm text-foreground" 
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Droplet className="w-4 h-4 inline mr-2" />
+                  Free Mode
+                </button>
+                <button
+                  onClick={() => setMode('recommended')}
+                  className={cn(
+                    "flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-all",
+                    mode === 'recommended' 
+                      ? "bg-white dark:bg-gray-800 shadow-sm text-foreground" 
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Wand2 className="w-4 h-4 inline mr-2" />
+                  Recommended
+                </button>
+              </div>
+            </div>
+
             {/* Colors */}
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <Palette className="w-5 h-5 text-primary" />
-                  <h2 className="font-display font-semibold text-lg">Colors</h2>
-                </div>
-                <span className="text-xs font-mono bg-muted px-2 py-1 rounded-md text-muted-foreground">
-                  {colors.length}/8
-                </span>
-              </div>
-              
-              <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-                {colors.map((color, index) => (
-                  <div key={index} className="flex items-center gap-3 group">
-                    <div className="relative flex-shrink-0">
-                       <Input
-                        type="color"
-                        value={color}
-                        onChange={(e) => handleColorChange(index, e.target.value)}
-                        className="w-12 h-12 p-1 rounded-xl cursor-pointer border-2 hover:border-primary transition-colors"
-                      />
-                    </div>
-                    <Input
-                      type="text"
-                      value={color.toUpperCase()}
-                      onChange={(e) => handleColorChange(index, e.target.value)}
-                      className="font-mono text-sm tracking-wider uppercase"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeColor(index)}
-                      disabled={colors.length <= 1}
-                      className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+              {mode === 'free' ? (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono bg-muted px-2 py-1 rounded-md text-muted-foreground">
+                      {colors.length}/8
+                    </span>
                   </div>
-                ))}
-              </div>
+                  <div className="space-y-3">
+                    {colors.map((color, index) => (
+                      <div key={index} className="flex items-center gap-3 group relative">
+                        <button
+                          onClick={() => setShowPicker(showPicker === index ? null : index)}
+                          className="relative flex-shrink-0"
+                        >
+                          <div
+                            className="w-12 h-12 rounded-xl border-2 hover:border-primary transition-colors cursor-pointer"
+                            style={{ backgroundColor: color }}
+                          />
+                        </button>
+                        <Input
+                          type="text"
+                          value={color.toUpperCase()}
+                          onChange={(e) => handleColorChange(index, e.target.value)}
+                          className="font-mono text-sm tracking-wider uppercase"
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeColor(index)}
+                          disabled={colors.length <= 1}
+                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                        
+                        {showPicker === index && (
+                          <div className="absolute left-0 top-16 z-50 p-3 bg-white dark:bg-gray-900 rounded-xl shadow-xl border border-border">
+                            <HexColorPicker 
+                              color={color} 
+                              onChange={(newColor) => handleColorChange(index, newColor)} 
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {colors.length < 8 && (
+                    <button
+                      onClick={() => addColor('#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0'))}
+                      className="w-full py-3 border-2 border-dashed border-muted-foreground/30 rounded-xl text-muted-foreground hover:border-primary hover:text-primary transition-all flex items-center justify-center gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add Random Color
+                    </button>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="space-y-3">
+                    <label className="text-sm font-medium text-muted-foreground">Color Wheel - Select Base Color</label>
+                    
+                    <div className="flex flex-col items-center gap-4">
+                      <div className="p-3 bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-border">
+                        <HsvColorPicker 
+                          color={hexToHsv(selectedBaseColor)} 
+                          onChange={(color) => {
+                            setSelectedBaseColor(hsvToHex(color));
+                          }} 
+                        />
+                      </div>
+                      
+                      <div className="w-full">
+                        <label className="text-xs text-muted-foreground block mb-1">Selected Base Color</label>
+                        <div 
+                          className="h-12 rounded-lg border border-border"
+                          style={{ backgroundColor: selectedBaseColor }}
+                        />
+                      </div>
+                    </div>
+                  </div>
 
-               {colors.length < 8 && (
-                <div className="flex items-center gap-3 pt-2">
-                   <div className="relative flex-shrink-0">
-                      <Input
-                        type="color"
-                        value={newColor || '#000000'}
-                        onChange={(e) => setNewColor(e.target.value)}
-                         className="w-12 h-12 p-1 rounded-xl cursor-pointer border-2 border-dashed border-muted-foreground/30 hover:border-primary transition-colors"
-                      />
-                   </div>
-                   <Input
-                      type="text"
-                      placeholder="#000000"
-                      value={newColor.toUpperCase()}
-                      onChange={(e) => setNewColor(e.target.value)}
-                      className="font-mono text-sm tracking-wider uppercase"
-                    />
-                   <Button 
-                    onClick={addColor}
-                    disabled={!newColor}
-                    className="bg-secondary text-secondary-foreground hover:bg-secondary/80"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
+                  <div className="space-y-3">
+                    <label className="text-sm font-medium text-muted-foreground">Color Scheme</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {colorSchemes.map((scheme) => (
+                        <button
+                          key={scheme.value}
+                          onClick={() => setSelectedScheme(scheme.value)}
+                          className={cn(
+                            "p-3 rounded-lg border text-left transition-all",
+                            selectedScheme === scheme.value
+                              ? "border-primary bg-primary/5"
+                              : "border-border hover:border-muted-foreground/50"
+                          )}
+                        >
+                          <div className="font-medium text-sm">{scheme.label}</div>
+                          <div className="text-xs text-muted-foreground mt-1">{scheme.description}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium text-muted-foreground">Generated Palette (Click to select)</label>
+                      <Button 
+                        size="sm" 
+                        onClick={applyRecommendedPalette}
+                        className="bg-primary text-primary-foreground"
+                      >
+                        <Check className="w-4 h-4 mr-2" />
+                        Apply {selectedPaletteColors.length > 0 ? `(${selectedPaletteColors.length})` : ''}
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {recommendedPalette.map((color, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => togglePaletteColor(color)}
+                          className={cn(
+                            "aspect-square rounded-lg border-2 cursor-pointer hover:scale-105 transition-transform relative",
+                            selectedPaletteColors.includes(color)
+                              ? "border-primary ring-2 ring-primary/30"
+                              : "border-border hover:border-muted-foreground/50"
+                          )}
+                          style={{ backgroundColor: color }}
+                          title={color}
+                        >
+                          {selectedPaletteColors.includes(color) && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                              <Check className="w-5 h-5 text-white" />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-               )}
+              )}
             </div>
 
             {/* Presets */}

@@ -31,10 +31,7 @@
 			"binding": "WORKER_SELF_REFERENCE",
 			"service": "gradient-background-gengrator"
 		}
-	],
-	"observability": {
-		"enabled": true
-	}
+	]
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
